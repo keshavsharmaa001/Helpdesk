@@ -1,0 +1,47 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Helpdesk{% endblock %}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{% static 'vendor/pico-2.1.1.min.css' %}">
+  <link rel="stylesheet" href="{% static 'app.css' %}">
+  {# app.js has no defer: it sets the theme before the page is drawn. #}
+  <script src="{% static 'app.js' %}"></script>
+  <script defer src="{% static 'vendor/alpine-3.14.9.min.js' %}"></script>
+</head>
+<body x-data>
+  <header class="topbar">
+    <nav class="container">
+      <a class="brand" href="/tickets/">Helpdesk</a>
+      <div class="topbar-actions">
+        <template x-if="$store.session.user">
+          <div class="topbar-actions">
+            <span class="who">
+              <strong x-text="$store.session.user.username"></strong>
+              <small x-text="label($store.session.user.role)"></small>
+            </span>
+            <button class="quiet" type="button" @click="logout()">Log out</button>
+          </div>
+        </template>
+        <button class="quiet" type="button" @click="toggleTheme()" aria-label="Switch between light and dark">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>
+          </svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">{% block content %}{% endblock %}</main>
+
+  <div class="toasts" role="status">
+    <template x-for="toast in $store.toasts.items" :key="toast.id">
+      <div class="toast" :class="toast.type" x-text="toast.text"></div>
+    </template>
+  </div>
+</body>
+</html>

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Tickets · Helpdesk{% endblock %}
+{% block content %}
+<div x-data="ticketList()">
+  <div class="page-head">
+    <h1>Tickets</h1>
+    <a role="button" href="/tickets/new/" x-cloak x-show="$store.session.user?.role === 'CLIENT'">New ticket</a>
+  </div>
+
+  <div class="tabs" role="toolbar" aria-label="Filter by status">
+    <template x-for="status in statuses" :key="status">
+      <button type="button" :aria-pressed="filters.status === status" @click="filters.status = status"
+              x-text="status ? label(status) : 'All'"></button>
+    </template>
+  </div>
+
+  <div class="filters">
+    <input type="search" placeholder="Search title and description" aria-label="Search tickets"
+           x-model.debounce.300ms="filters.search">
+    <select aria-label="Filter by priority" x-model="filters.priority">
+      <option value="">Any priority</option>
+      <option value="HIGH">High</option>
+      <option value="MEDIUM">Medium</option>
+      <option value="LOW">Low</option>
+    </select>
+    <select aria-label="Sort tickets" x-model="filters.ordering">
+      <option value="-created_at">Newest first</option>
+      <option value="created_at">Oldest first</option>
+    </select>
+  </div>
+
+  <div class="alert" role="alert" x-cloak x-show="error">
+    <span x-text="error"></span>
+    <button class="quiet" type="button" @click="$store.session.user ? goTo(1) : location.reload()">Try again</button>
+  </div>
+
+  {# Grey placeholders, only for the first load. Later loads dim the old list instead. #}
+  <div x-show="loading && !tickets.length" aria-label="Loading tickets">
+    <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+  </div>
+
+  <ul class="ticket-list" :class="loading && 'dim'" x-cloak x-show="tickets.length">
+    <template x-for="ticket in tickets" :key="ticket.id">
+      <li class="ticket-row" :data-status="ticket.status">
+        <div>
+          <a class="ticket-title" :href="`/tickets/${ticket.id}/`" x-text="ticket.title"></a>
+          <p class="meta">
+            <span x-text="`#${ticket.id}`"></span>
+            <span x-text="`raised by ${ticket.created_by.username}`"></span>
+            <time :datetime="ticket.created_at" :title="fullDate(ticket.created_at)" x-text="timeAgo(ticket.created_at)"></time>
+          </p>
+        </div>
+        <span class="assignee" x-text="ticket.assigned_to ? ticket.assigned_to.username : 'Unassigned'"></span>
+        <span class="priority" :data-priority="ticket.priority" x-text="label(ticket.priority)"></span>
+        <span class="badge" :data-status="ticket.status" x-text="label(ticket.status)"></span>
+      </li>
+    </template>
+  </ul>
+
+  <div class="empty" x-cloak x-show="!loading && !error && !tickets.length">
+    <p x-text="emptyText"></p>
+    <button class="secondary" type="button" x-show="isFiltered" @click="clearFilters()">Clear filters</button>
+  </div>
+
+  <nav class="pager" aria-label="Pages" x-cloak x-show="tickets.length">
+    <span x-text="`${count} ${count === 1 ? 'ticket' : 'tickets'}, page ${page}`"></span>
+    <div>
+      <button class="secondary" type="button" :disabled="page === 1 || loading" @click="goTo(page - 1)">Previous</button>
+      <button class="secondary" type="button" :disabled="!hasNext || loading" @click="goTo(page + 1)">Next</button>
+    </div>
+  </nav>
+</div>
+{% endblock %}

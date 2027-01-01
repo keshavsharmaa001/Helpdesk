@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Ticket · Helpdesk{% endblock %}
+{% block content %}
+{# ticket_id is a number taken from the address. Everything else comes from the API. #}
+<div x-data="ticketDetail({{ ticket_id }})">
+  <a class="back" href="/tickets/">Back to tickets</a>
+  <p class="alert" role="alert" x-cloak x-show="error" x-text="error"></p>
+  <div x-show="!ticket && !error" aria-label="Loading ticket">
+    <div class="skeleton"></div><div class="skeleton tall"></div>
+  </div>
+
+  <template x-if="ticket">
+    <div class="detail">
+      <div>
+        <section x-show="!editing">
+          <p class="meta">
+            <span x-text="`#${ticket.id}`"></span>
+            <span x-text="`raised by ${ticket.created_by.username}`"></span>
+            <time :datetime="ticket.created_at" :title="fullDate(ticket.created_at)" x-text="timeAgo(ticket.created_at)"></time>
+          </p>
+          <div class="page-head">
+            <h1 x-text="ticket.title"></h1>
+            <button class="secondary" type="button" x-show="canEdit" @click="startEdit()">Edit</button>
+          </div>
+          <p class="user-text" x-text="ticket.description"></p>
+        </section>
+
+        <form x-show="editing" @submit.prevent="saveEdit()">
+          <label>Title <input x-model="draft.title" maxlength="200" required></label>
+          <label>Description <textarea x-model="draft.description" rows="7" required></textarea></label>
+          <div class="buttons">
+            <button type="submit" :disabled="busy" :aria-busy="busy === 'edit'">Save changes</button>
+            <button class="secondary" type="button" :disabled="busy" @click="editing = false">Cancel</button>
+          </div>
+        </form>
+
+        <section>
+          <h2>Comments</h2>
+          <p class="meta" x-show="!ticket.comments.length">No comments yet.</p>
+          <template x-for="item in ticket.comments" :key="item.id">
+            <div class="comment" :class="item.author.id === user.id && 'mine'">
+              <p class="meta">
+                <strong x-text="item.author.username"></strong>
+                <time :datetime="item.created_at" :title="fullDate(item.created_at)" x-text="timeAgo(item.created_at)"></time>
+              </p>
+              <p class="user-text" x-text="item.message"></p>
+            </div>
+          </template>
+          <form x-show="ticket.status !== 'CLOSED'" @submit.prevent="addComment()">
+            <textarea x-model="comment" rows="3" aria-label="Your comment" placeholder="Write a comment" required></textarea>
+            <button type="submit" :disabled="busy || !comment.trim()" :aria-busy="busy === 'comment'">Add comment</button>
+          </form>
+        </section>
+      </div>
+
+      <aside>
+        <article class="card">
+          <h2>Status</h2>
+          <ol class="steps">
+            <template x-for="(step, index) in steps" :key="step">
+              <li :class="{ done: index < steps.indexOf(ticket.status), current: step === ticket.status }"
+                  :aria-current="step === ticket.status && 'step'" x-text="label(step)"></li>
+            </template>
+          </ol>
+          <p class="meta" x-text="nextStepText"></p>
+          <div class="buttons">
+            <template x-for="move in moves" :key="move.to">
+              <button type="button" :class="move.secondary && 'secondary'" :disabled="busy"
+                      :aria-busy="busy === move.to" @click="choose(move)" x-text="move.text"></button>
+            </template>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>Details</h2>
+          <dl>
+            <dt>Agent</dt>
+            <dd>
+              <span x-show="!isAdmin || ticket.status === 'CLOSED'" x-text="ticket.assigned_to?.username || 'Unassigned'"></span>
+              <select aria-label="Assign an agent" x-show="isAdmin && ticket.status !== 'CLOSED'"
+                      :disabled="busy" @change="assign($el)">
+                <option value="" disabled :selected="!ticket.assigned_to">Choose an agent</option>
+                <template x-for="agent in agents" :key="agent.id">
+                  <option :value="agent.id" :selected="agent.id === ticket.assigned_to?.id" x-text="agent.username"></option>
+                </template>
+              </select>
+            </dd>
+            <dt>Priority</dt>
+            <dd>
+              <span class="priority" x-show="!isAdmin" :data-priority="ticket.priority" x-text="label(ticket.priority)"></span>
+              <select aria-label="Change the priority" x-show="isAdmin" :disabled="busy" @change="setPriority($el)">
+                <template x-for="level in ['LOW', 'MEDIUM', 'HIGH']" :key="level">
+                  <option :value="level" :selected="level === ticket.priority" x-text="label(level)"></option>
+                </template>
+              </select>
+            </dd>
+            <dt>Last updated</dt>
+            <dd><time :datetime="ticket.updated_at" :title="fullDate(ticket.updated_at)" x-text="timeAgo(ticket.updated_at)"></time></dd>
+          </dl>
+        </article>
+
+        <article class="card">
+          <h2>History</h2>
+          <ul class="timeline">
+            <template x-for="entry in ticket.history.toReversed()" :key="entry.id">
+              <li>
+                <span x-text="`${label(entry.old_status)} to ${label(entry.new_status).toLowerCase()}`"></span>
+                <p class="meta">
+                  <span x-text="entry.changed_by.username"></span>
+                  <time :datetime="entry.changed_at" :title="fullDate(entry.changed_at)" x-text="timeAgo(entry.changed_at)"></time>
+                </p>
+              </li>
+            </template>
+            <li>
+              <span>Ticket raised</span>
+              <p class="meta">
+                <span x-text="ticket.created_by.username"></span>
+                <time :datetime="ticket.created_at" :title="fullDate(ticket.created_at)" x-text="timeAgo(ticket.created_at)"></time>
+              </p>
+            </li>
+          </ul>
+        </article>
+      </aside>
+
+      <dialog x-ref="closeDialog">
+        <article>
+          <h2>Close this ticket?</h2>
+          <p>A closed ticket can't be reopened, and nobody can add comments to it.</p>
+          <footer>
+            <button class="secondary" type="button" @click="$refs.closeDialog.close()">Keep it open</button>
+            <button type="button" @click="$refs.closeDialog.close(); changeStatus('CLOSED')">Close ticket</button>
+          </footer>
+        </article>
+      </dialog>
+    </div>
+  </template>
+</div>
+{% endblock %}

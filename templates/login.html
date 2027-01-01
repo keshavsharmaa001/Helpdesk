@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Log in · Helpdesk{% endblock %}
+{% block content %}
+<div class="auth" x-data="authPage()">
+  <section class="auth-intro">
+    <h1>Every request, from open to closed.</h1>
+    <p>Raise a ticket, follow who is working on it, and close it when it's fixed.</p>
+    <ol class="steps" aria-hidden="true">
+      <li class="done">Open</li><li class="done">In progress</li>
+      <li class="current">Resolved</li><li>Closed</li>
+    </ol>
+  </section>
+
+  <article class="card">
+    <div class="tabs">
+      <button type="button" :aria-pressed="mode === 'login'" @click="mode = 'login'; error = ''">Log in</button>
+      <button type="button" :aria-pressed="mode === 'register'" @click="mode = 'register'; error = ''">Create account</button>
+    </div>
+
+    <form @submit.prevent="submit()">
+      <label>Username
+        <input x-model="form.username" autocomplete="username" autocapitalize="none" maxlength="150" required>
+      </label>
+      <template x-if="mode === 'register'">
+        <label>Email
+          <input type="email" x-model="form.email" autocomplete="email" required>
+        </label>
+      </template>
+      <label>Password
+        <input :type="showPassword ? 'text' : 'password'" x-model="form.password" required
+               :autocomplete="mode === 'login' ? 'current-password' : 'new-password'">
+      </label>
+      <label class="check"><input type="checkbox" x-model="showPassword"> Show password</label>
+
+      <p class="alert" role="alert" x-cloak x-show="error" x-text="error"></p>
+      <button type="submit" :disabled="busy" :aria-busy="busy"
+              x-text="mode === 'login' ? 'Log in' : 'Create account'">Log in</button>
+    </form>
+  </article>
+</div>
+{% endblock %}

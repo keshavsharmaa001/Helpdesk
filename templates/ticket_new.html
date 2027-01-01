@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}New ticket · Helpdesk{% endblock %}
+{% block content %}
+<div class="narrow" x-data="ticketForm()">
+  <a class="back" href="/tickets/">Back to tickets</a>
+  <h1>New ticket</h1>
+  <article class="card">
+    <form @submit.prevent="submit()">
+      <label>Title
+        <input x-model="form.title" maxlength="200" placeholder="Can't log in on my phone" required>
+      </label>
+      <label>What happened?
+        <textarea x-model="form.description" rows="7" required
+                  placeholder="What you did, what you expected and what you saw instead"></textarea>
+      </label>
+      <fieldset>
+        <legend>Priority</legend>
+        <div class="choices">
+          <label><input type="radio" value="LOW" x-model="form.priority"> Low</label>
+          <label><input type="radio" value="MEDIUM" x-model="form.priority"> Medium</label>
+          <label><input type="radio" value="HIGH" x-model="form.priority"> High</label>
+        </div>
+      </fieldset>
+      <p class="alert" role="alert" x-cloak x-show="error" x-text="error"></p>
+      <button type="submit" :disabled="busy" :aria-busy="busy">Create ticket</button>
+    </form>
+  </article>
+</div>
+{% endblock %}
